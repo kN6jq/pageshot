@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestChromeExecutableFromEnv(t *testing.T) {
@@ -76,11 +77,15 @@ func TestResolveDefaults(t *testing.T) {
 	if opts.ViewportWidth != 1280 || opts.ViewportHeight != 800 {
 		t.Fatalf("viewport = %dx%d, want 1280x800", opts.ViewportWidth, opts.ViewportHeight)
 	}
-	if opts.RenderDelay <= 0 || opts.MaxFullPageHeight != 8000 || opts.JPEGQuality != 70 {
+	if opts.RenderDelay != 0 || opts.MaxFullPageHeight != 8000 || opts.JPEGQuality != 70 {
 		t.Fatalf("defaults not applied: %+v", opts)
 	}
 	custom := resolve(Options{ViewportWidth: 1920, FullPage: true})
 	if custom.ViewportWidth != 1920 || !custom.FullPage {
 		t.Fatalf("custom options overwritten: %+v", custom)
+	}
+	delay := resolve(Options{RenderDelay: 2 * time.Second})
+	if delay.RenderDelay != 2*time.Second {
+		t.Fatalf("RenderDelay = %v, want 2s", delay.RenderDelay)
 	}
 }

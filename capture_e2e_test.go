@@ -51,38 +51,43 @@ func TestCaptureFullPageE2E(t *testing.T) {
 	}))
 	defer server.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
-	longImage, err := Capture(ctx, server.URL+"/long", Options{FullPage: true})
-	if err != nil {
-		t.Fatal(err)
+	capture := func(path string, opts Options) Image {
+		t.Helper()
+		started := time.Now()
+		image, err := Capture(ctx, server.URL+path, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("path=%s fullPage=%v delay=%v size=%dx%d bytes=%d elapsed=%v", path, opts.FullPage, opts.RenderDelay, image.Width, image.Height, len(image.Data), time.Since(started))
+		return image
 	}
+
+	longImage := capture("/long", Options{FullPage: true})
 	if longImage.Width != defaultViewportWidth || longImage.Height != 3000 {
 		t.Fatalf("full page = %dx%d, want %dx%d", longImage.Width, longImage.Height, defaultViewportWidth, 3000)
 	}
 
-	hugeImage, err := Capture(ctx, server.URL+"/huge", Options{FullPage: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	hugeImage := capture("/huge", Options{FullPage: true})
 	if hugeImage.Height != defaultMaxFullPage {
 		t.Fatalf("huge page height = %d, want %d", hugeImage.Height, defaultMaxFullPage)
 	}
 
-	plainImage, err := Capture(ctx, server.URL+"/delayed", Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	fullImage, err := Capture(ctx, server.URL+"/delayed", Options{FullPage: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	plainImage := capture("/delayed", Options{})
+	fullImage := capture("/delayed", Options{FullPage: true, RenderDelay: time.Second})
 	if nonWhitePixels(plainImage.Data) >= nonWhitePixels(fullImage.Data) {
-		t.Fatal("full page render delay did not capture the late content")
+		t.Fatal("render delay did not capture the late content")
 	}
 	if fullImage.Height != defaultViewportHeight {
 		t.Fatalf("delayed page height = %d, want %d", fullImage.Height, defaultViewportHeight)
+	}
+
+	// RenderDelay 在首屏模式下同样生效：不等待时抓到空白，等待后抓到内容。
+	delayedImage := capture("/delayed", Options{RenderDelay: time.Second})
+	if nonWhitePixels(plainImage.Data) >= nonWhitePixels(delayedImage.Data) {
+		t.Fatal("first screen render delay did not capture the late content")
 	}
 }
 
